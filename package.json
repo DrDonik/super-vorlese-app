@@ -11,7 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "firebase": "^13.4.0",
     "idb-keyval": "^6.3.0",
     "pdfjs-dist": "^6.5.438"
