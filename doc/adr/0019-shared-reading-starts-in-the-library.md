@@ -61,6 +61,10 @@ In that mode:
   „Gemeinsam lesen" always sits, so it is where an explanation is looked for. It
   is quiet grey, not a signal colour — per [ADR 4](0004-interactive-color-scheme.md)
   green means connected and red means destructive, and an instruction is neither.
+- *(Added 2026-12-21.)* The **header says the same sentence in place of
+  „Bibliothek"**. The tile scrolls away with the books, and further down the
+  shelf then looked almost like the ordinary one, with only „Abbrechen" to show
+  that it was not. The header stays put.
 - The book's accessible name changes from „… öffnen" to „… gemeinsam lesen", which
   is what tells a screen-reader user the shelf is doing something else right now.
 

@@ -97,6 +97,13 @@ export function normalizeRoomCode(code) {
   return code.toUpperCase().replace(/\s+/g, '');
 }
 
+// The one way a Lese-Code is shown: in two groups of three, the way it gets read
+// out over the call („Y2Z", pause, „S79"). Only ever for the eye — what is typed
+// or pasted back with the space in it goes through normalizeRoomCode above.
+export function formatRoomCode(code) {
+  return `${code.slice(0, CODE_LENGTH / 2)} ${code.slice(CODE_LENGTH / 2)}`;
+}
+
 // Whether a typed code is whole and thus worth looking up — used to gray out
 // „Verbinden" until it is (rule 5: prevent errors).
 export function isCompleteRoomCode(code) {
@@ -307,6 +314,15 @@ export class SyncSession {
     }
     const r = this.fb.ref(this.fb.db, `rooms/${this.roomCode}`);
     let stoppedDuringInit = false;
+    // The first snapshot is where the room already stands, not something that
+    // just happened. It cannot be told apart by its sender: senderId is fresh
+    // per app run (ADR 26), so even this device's own last page turn of
+    // yesterday reads as somebody else's.
+    //
+    // Nor is every later snapshot a page turn: a pointer, a mood pick or a
+    // joiner's handshake each deliver the whole room again. So what counts is
+    // the page differing from the one the room last stood on.
+    let roomPage = null;
     const callback = (snapshot) => {
       const data = snapshot.val();
       if (!data) {
@@ -319,8 +335,10 @@ export class SyncSession {
       // Every change carries the room's whole node, so the lease value stays
       // current here rather than costing a read of its own when it is needed.
       if (typeof data.updatedAt === 'number') this.lastUpdatedAt = data.updatedAt;
+      const turned = roomPage !== null && data.page !== roomPage;
+      roomPage = data.page;
       if (data.senderId !== this.senderId && this.onRemotePageChange) {
-        this.onRemotePageChange(data.page);
+        this.onRemotePageChange(data.page, turned);
       }
     };
     const unsub = this.fb.onValue(r, callback, () => {

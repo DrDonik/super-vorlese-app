@@ -198,7 +198,7 @@ button {
 
 /* ============ LIBRARY ============ */
 
-/* Column layout so header, status and sort bar take their natural height and
+/* Column layout so header and sort bar take their natural height and
    the grid gets whatever is left — no magic offset to keep in sync when a row
    is added or the header wraps on a narrow phone. */
 .library {
@@ -284,10 +284,50 @@ button {
   transform: scale(0.97);
 }
 
+/* Schwebt über dem unteren Rand des Regals, statt eine eigene Zeile zu
+   beanspruchen: Die Meldung kommt und geht von selbst, und jedes Mal rückten
+   alle Bücher unter dem Finger weg. Unten, weil dort nichts zu bedienen ist
+   ausser den Büchern selbst, und die bleiben durch die Meldung hindurch
+   antippbar. Unter dem Ablageziel (900) und den Dialogen (1000). */
 .library-status {
-  padding: 8px 32px;
-  color: var(--fg-dim);
-  font-size: 0.875rem;
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 800;
+  /* Ohne das endete die Breite an der halben Seite, weil left: 50% den Platz
+     nach rechts vorgibt. */
+  width: max-content;
+  max-width: min(560px, calc(100% - 32px));
+  /* Nach vielen neuen Büchern zählt die Meldung alle Titel auf und wüchse oben
+     aus dem Bild. Gekürzt wird am Ende: Die Zahlen stehen vorn, und die Bücher
+     selbst stehen im Regal. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  overflow: hidden;
+  /* Oben und unten Rahmen statt Polster: Im Polster schaute die erste gekürzte
+     Zeile hervor. */
+  padding: 0 20px;
+  border: solid var(--bg-elev);
+  border-width: 12px 0;
+  border-radius: 16px;
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-size: 0.9375rem;
+  text-align: center;
+  /* Ein Dateiname ohne Leerzeichen bräche sonst nicht um. */
+  overflow-wrap: anywhere;
+  box-shadow: 0 0 0 1px var(--surface-line), 0 8px 28px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+/* Ein Telefon im Querformat: Acht Zeilen in grosser Schrift wären höher als der
+   ganze Bildschirm. */
+@media (max-height: 500px) {
+  .library-status {
+    -webkit-line-clamp: 4;
+  }
 }
 
 /* Sits directly above the grid it orders and stays put whatever the shelf holds
@@ -1285,6 +1325,11 @@ button {
   .library-header { padding: 16px 16px 8px; padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 8px calc(16px + env(safe-area-inset-left, 0px)); flex-wrap: wrap; }
   .library-header h1 { font-size: 1.375rem; }
   .library-count { font-size: 0.8125rem; }
+  /* Bei der Buchauswahl steht ein ganzer Satz statt „Bibliothek" da. Er bricht
+     neben „Abbrechen" um, statt den Knopf in eine weitere Zeile zu schieben: So
+     bleibt der Kopf etwa gleich hoch, und die Bücher rücken kaum. Erst bei sehr
+     grosser Schrift, wenn 9rem daneben keinen Platz mehr haben, rutscht er. */
+  .library.select-mode .library-heading { flex: 1 1 9rem; }
   .library-grid { padding: 12px 16px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
   /* Tighter pill padding so all three still share one row on a phone; the 44px
      target height is kept. */
@@ -1534,14 +1579,19 @@ button {
 }
 
 .sync-code-display {
-  font-size: 2rem;
+  /* The code is the whole point of this screen and gets read out from an arm's
+     length away. Where the card is too narrow for it (a small phone, a large
+     system font) it breaks at its one space, into its two groups. */
+  font-size: 2.75rem;
+  line-height: 1.2;
   font-weight: 700;
   font-family: monospace;
-  /* em, nicht px: eine Sperrung ist an ihre Schrift bemessen. Bei 2rem sind das
-     dieselben 4px wie bisher, und sie wachsen mit dem Code mit. */
-  letter-spacing: 0.125em;
+  text-align: center;
+  /* em, nicht px: eine Sperrung ist an ihre Schrift bemessen und wächst mit dem
+     Code mit. */
+  letter-spacing: 0.06em;
   color: var(--success);
-  padding: 12px 20px;
+  padding: 12px 16px;
   background: color-mix(in srgb, var(--success) 12%, transparent);
   border-radius: 12px;
 }

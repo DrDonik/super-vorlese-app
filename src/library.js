@@ -10,7 +10,7 @@ import {
 } from './pdf.js';
 import { importBundle } from './bundle.js';
 import { attachDebugViewportTrigger } from './debug-viewport.js';
-import { closeSyncForBook, lookupRoom, getSavedRoomCode, isCompleteRoomCode } from './sync.js';
+import { closeSyncForBook, lookupRoom, getSavedRoomCode, formatRoomCode, isCompleteRoomCode } from './sync.js';
 import { offerBook } from './offer.js';
 import { applyCodeField } from './code-field.js';
 import { showAlert, showConfirm, openDialog } from './dialog.js';
@@ -298,20 +298,25 @@ const SUMMARY_LINGER_MS = 8000;
 // difference a person cannot see.
 function importSummary({ files, unchanged, updated, added, replacedTitle, unreadable }) {
   const parts = [];
-  if (files === 1 && updated === 1) {
-    parts.push(t('library.import.replaced', { title: replacedTitle }));
-  } else if (files > 1) {
+  if (files > 1) {
     parts.push(t('library.import.summary', { updated, added: added.length, unchanged }));
-    // Named, not just counted: on a shelf of corrected books a title that comes
-    // in as new is the one thing worth looking at, and the count alone would
-    // leave the reader hunting for which it was.
-    if (added.length > 0) parts.push(t('library.import.summaryNew', { titles: added.join(', ') }));
   }
   // A book on the shelf whose own file could not be read has no work title, so
   // nothing can be recognised as its newer edition and it quietly collects a
   // duplicate. That is said out loud, even when there would otherwise be
   // nothing to say: it is the one thing here that cannot be seen on the shelf.
   if (unreadable > 0) parts.push(t('library.import.unreadableShelf', { n: unreadable }));
+  // Titles come last: they can be of any length, .library-status cuts a long
+  // message off at its end, and the books they name are on the shelf anyway.
+  if (files === 1 && updated === 1) {
+    parts.push(t('library.import.replaced', { title: replacedTitle }));
+  }
+  // Named, not just counted: on a shelf of corrected books a title that comes
+  // in as new is the one thing worth looking at, and the count alone would
+  // leave the reader hunting for which it was.
+  if (files > 1 && added.length > 0) {
+    parts.push(t('library.import.summaryNew', { titles: added.join(', ') }));
+  }
   return parts.join(' ');
 }
 
@@ -522,7 +527,7 @@ function showBookEdit({ title, type, tags, allTags, syncCode, onTagsChange }) {
 
     const code = document.createElement('div');
     code.className = 'book-edit-sync-code';
-    code.textContent = syncCode;
+    code.textContent = formatRoomCode(syncCode);
     syncSection.appendChild(code);
 
     const stopRow = document.createElement('div');
@@ -777,6 +782,10 @@ export class LibraryView {
     this.selectMode = on;
     this.root.querySelector('.library').classList.toggle('select-mode', on);
     this.root.querySelector('.select-cancel').hidden = !on;
+    // The tile carries the same instruction, but it scrolls away with the books;
+    // the header stays, right beside the „Abbrechen" that ends the mode.
+    this.root.querySelector('.library-header h1').textContent =
+      t(on ? 'sync.selectPrompt' : 'library.title');
     for (const el of this.root.querySelectorAll('.add-photos, .add-import')) el.hidden = on;
 
     await this.renderGrid();
@@ -1257,7 +1266,7 @@ export class LibraryView {
     for (const url of oldUrls) URL.revokeObjectURL(url);
   }
 
-  // The status line above the shelf, in three parts: one step of a running
+  // The status line floating over the shelf, in three parts: one step of a running
   // job (setStatus), a message that stands for a few seconds unless something
   // newer takes its place (showStatus), and nothing at all (clearStatus).
   //
