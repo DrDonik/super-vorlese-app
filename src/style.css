@@ -198,7 +198,7 @@ button {
 
 /* ============ LIBRARY ============ */
 
-/* Column layout so header, status and sort bar take their natural height and
+/* Column layout so header and sort bar take their natural height and
    the grid gets whatever is left — no magic offset to keep in sync when a row
    is added or the header wraps on a narrow phone. */
 .library {
@@ -284,10 +284,32 @@ button {
   transform: scale(0.97);
 }
 
+/* Schwebt über dem unteren Rand des Regals, statt eine eigene Zeile zu
+   beanspruchen: Die Meldung kommt und geht von selbst, und jedes Mal rückten
+   alle Bücher unter dem Finger weg. Unten, weil dort nichts zu bedienen ist
+   ausser den Büchern selbst, und die bleiben durch die Meldung hindurch
+   antippbar. Unter dem Ablageziel (900) und den Dialogen (1000). */
 .library-status {
-  padding: 8px 32px;
-  color: var(--fg-dim);
-  font-size: 0.875rem;
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 800;
+  /* Ohne das endete die Breite an der halben Seite, weil left: 50% den Platz
+     nach rechts vorgibt. */
+  width: max-content;
+  max-width: min(560px, calc(100% - 32px));
+  padding: 12px 20px;
+  border: 1px solid var(--surface-line);
+  border-radius: 16px;
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-size: 0.9375rem;
+  text-align: center;
+  /* Ein Dateiname ohne Leerzeichen bräche sonst nicht um. */
+  overflow-wrap: anywhere;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
 }
 
 /* Sits directly above the grid it orders and stays put whatever the shelf holds
@@ -1285,6 +1307,11 @@ button {
   .library-header { padding: 16px 16px 8px; padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 8px calc(16px + env(safe-area-inset-left, 0px)); flex-wrap: wrap; }
   .library-header h1 { font-size: 1.375rem; }
   .library-count { font-size: 0.8125rem; }
+  /* Bei der Buchauswahl steht ein ganzer Satz statt „Bibliothek" da. Er bricht
+     neben „Abbrechen" um, statt den Knopf in eine weitere Zeile zu schieben: So
+     bleibt der Kopf etwa gleich hoch, und die Bücher rücken kaum. Erst bei sehr
+     grosser Schrift, wenn 9rem daneben keinen Platz mehr haben, rutscht er. */
+  .library.select-mode .library-heading { flex: 1 1 9rem; }
   .library-grid { padding: 12px 16px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
   /* Tighter pill padding so all three still share one row on a phone; the 44px
      target height is kept. */

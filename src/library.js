@@ -777,6 +777,10 @@ export class LibraryView {
     this.selectMode = on;
     this.root.querySelector('.library').classList.toggle('select-mode', on);
     this.root.querySelector('.select-cancel').hidden = !on;
+    // The tile carries the same instruction, but it scrolls away with the books;
+    // the header stays, right beside the „Abbrechen" that ends the mode.
+    this.root.querySelector('.library-header h1').textContent =
+      t(on ? 'sync.selectPrompt' : 'library.title');
     for (const el of this.root.querySelectorAll('.add-photos, .add-import')) el.hidden = on;
 
     await this.renderGrid();
@@ -1257,7 +1261,7 @@ export class LibraryView {
     for (const url of oldUrls) URL.revokeObjectURL(url);
   }
 
-  // The status line above the shelf, in three parts: one step of a running
+  // The status line floating over the shelf, in three parts: one step of a running
   // job (setStatus), a message that stands for a few seconds unless something
   // newer takes its place (showStatus), and nothing at all (clearStatus).
   //
