@@ -3179,11 +3179,12 @@ export class ReaderView {
   // device begins to listen, or when something else in the room changed — and
   // true when somebody has just turned to it.
   onRemotePage(page, turned) {
-    if (page === this.currentPage) return;
     if (page < 1 || page > this.totalPages) return;
     // Somebody is reading, so the code has arrived — and the panel would hide
-    // the very page they turned to (ADR 42).
+    // the very page they turned to (ADR 42). Asked before the page is compared:
+    // both sides may have turned to the same one at the same moment.
     if (turned) this.closeSyncPanel();
+    if (page === this.currentPage) return;
     this.currentPage = page;
     this.renderCurrent();
   }

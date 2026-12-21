@@ -240,7 +240,9 @@ export function serveBook(fb, roomCode, getBundle, onFetched) {
   }
 
   async function sendBundle(channel) {
-    onFetched?.();
+    // In a task of its own, so that nothing a listener does can hold up or break
+    // the transfer it is only being told about.
+    if (onFetched) queueMicrotask(onFetched);
     try {
       const { blob } = await getBundle();
       channel.send(JSON.stringify({ type: 'meta', size: blob.size }));
