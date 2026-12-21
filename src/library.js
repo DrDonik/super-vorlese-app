@@ -298,9 +298,7 @@ const SUMMARY_LINGER_MS = 8000;
 // difference a person cannot see.
 function importSummary({ files, unchanged, updated, added, replacedTitle, unreadable }) {
   const parts = [];
-  if (files === 1 && updated === 1) {
-    parts.push(t('library.import.replaced', { title: replacedTitle }));
-  } else if (files > 1) {
+  if (files > 1) {
     parts.push(t('library.import.summary', { updated, added: added.length, unchanged }));
   }
   // A book on the shelf whose own file could not be read has no work title, so
@@ -308,10 +306,14 @@ function importSummary({ files, unchanged, updated, added, replacedTitle, unread
   // duplicate. That is said out loud, even when there would otherwise be
   // nothing to say: it is the one thing here that cannot be seen on the shelf.
   if (unreadable > 0) parts.push(t('library.import.unreadableShelf', { n: unreadable }));
+  // Titles come last: they can be of any length, .library-status cuts a long
+  // message off at its end, and the books they name are on the shelf anyway.
+  if (files === 1 && updated === 1) {
+    parts.push(t('library.import.replaced', { title: replacedTitle }));
+  }
   // Named, not just counted: on a shelf of corrected books a title that comes
   // in as new is the one thing worth looking at, and the count alone would
-  // leave the reader hunting for which it was. Last, because .library-status
-  // cuts a long message off at its end, and the titles are on the shelf anyway.
+  // leave the reader hunting for which it was.
   if (files > 1 && added.length > 0) {
     parts.push(t('library.import.summaryNew', { titles: added.join(', ') }));
   }
