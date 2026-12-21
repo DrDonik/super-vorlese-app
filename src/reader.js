@@ -528,7 +528,7 @@ export class ReaderView {
     const existing = getSessionForBook(this.bookId);
     if (existing) {
       this.syncSession = existing;
-      existing.onRemotePageChange = (page, live) => this.onRemotePage(page, live);
+      existing.onRemotePageChange = (page, turned) => this.onRemotePage(page, turned);
       existing.onRoomDeleted = () => {
         this.syncStop();
         showAlert({ message: t('sync.ended') });
@@ -541,7 +541,7 @@ export class ReaderView {
       await this.syncJoinCode(this.joinCode);
     } else {
       const session = new SyncSession(this.bookId);
-      session.onRemotePageChange = (page, live) => this.onRemotePage(page, live);
+      session.onRemotePageChange = (page, turned) => this.onRemotePage(page, turned);
       session.onRoomDeleted = () => {
         this.syncStop();
         showAlert({ message: t('sync.ended') });
@@ -2879,7 +2879,7 @@ export class ReaderView {
       this.syncStop();
       tornDown = true;
       const session = new SyncSession(this.bookId);
-      session.onRemotePageChange = (page, live) => this.onRemotePage(page, live);
+      session.onRemotePageChange = (page, turned) => this.onRemotePage(page, turned);
       session.onRoomDeleted = () => {
         this.syncStop();
         showAlert({ message: t('sync.ended') });
@@ -3004,7 +3004,7 @@ export class ReaderView {
 
       this.syncStop();
       const session = new SyncSession(this.bookId);
-      session.onRemotePageChange = (page, live) => this.onRemotePage(page, live);
+      session.onRemotePageChange = (page, turned) => this.onRemotePage(page, turned);
       session.onRoomDeleted = () => {
         this.syncStop();
         showAlert({ message: t('sync.ended') });
@@ -3047,7 +3047,7 @@ export class ReaderView {
 
   async syncJoinCode(code) {
     const session = new SyncSession(this.bookId);
-    session.onRemotePageChange = (page, live) => this.onRemotePage(page, live);
+    session.onRemotePageChange = (page, turned) => this.onRemotePage(page, turned);
     session.onRoomDeleted = () => {
       this.syncStop();
       showAlert({ message: t('sync.ended') });
@@ -3175,14 +3175,15 @@ export class ReaderView {
     active.querySelector('.sync-code-display').textContent = '';
   }
 
-  // `live` is false for the page the room already stood on when this device
-  // began to listen, and true for one somebody turned to since.
-  onRemotePage(page, live) {
+  // `turned` is false for a page the room merely still stands on — when this
+  // device begins to listen, or when something else in the room changed — and
+  // true when somebody has just turned to it.
+  onRemotePage(page, turned) {
     if (page === this.currentPage) return;
     if (page < 1 || page > this.totalPages) return;
     // Somebody is reading, so the code has arrived — and the panel would hide
     // the very page they turned to (ADR 42).
-    if (live) this.closeSyncPanel();
+    if (turned) this.closeSyncPanel();
     this.currentPage = page;
     this.renderCurrent();
   }

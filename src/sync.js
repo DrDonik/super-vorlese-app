@@ -318,11 +318,13 @@ export class SyncSession {
     // just happened. It cannot be told apart by its sender: senderId is fresh
     // per app run (ADR 26), so even this device's own last page turn of
     // yesterday reads as somebody else's.
-    let first = true;
+    //
+    // Nor is every later snapshot a page turn: a pointer, a mood pick or a
+    // joiner's handshake each deliver the whole room again. So what counts is
+    // the page differing from the one the room last stood on.
+    let roomPage = null;
     const callback = (snapshot) => {
       const data = snapshot.val();
-      const live = !first;
-      first = false;
       if (!data) {
         if (this.onRoomDeleted) {
           stoppedDuringInit = true;
@@ -333,8 +335,10 @@ export class SyncSession {
       // Every change carries the room's whole node, so the lease value stays
       // current here rather than costing a read of its own when it is needed.
       if (typeof data.updatedAt === 'number') this.lastUpdatedAt = data.updatedAt;
+      const turned = roomPage !== null && data.page !== roomPage;
+      roomPage = data.page;
       if (data.senderId !== this.senderId && this.onRemotePageChange) {
-        this.onRemotePageChange(data.page, live);
+        this.onRemotePageChange(data.page, turned);
       }
     };
     const unsub = this.fb.onValue(r, callback, () => {

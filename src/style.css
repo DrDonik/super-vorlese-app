@@ -299,8 +299,18 @@ button {
      nach rechts vorgibt. */
   width: max-content;
   max-width: min(560px, calc(100% - 32px));
-  padding: 12px 20px;
-  border: 1px solid var(--surface-line);
+  /* Nach vielen neuen Büchern zählt die Meldung alle Titel auf und wüchse oben
+     aus dem Bild. Gekürzt wird am Ende: Die Zahlen stehen vorn, und die Bücher
+     selbst stehen im Regal. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  overflow: hidden;
+  /* Oben und unten Rahmen statt Polster: Im Polster schaute die erste gekürzte
+     Zeile hervor. */
+  padding: 0 20px;
+  border: solid var(--bg-elev);
+  border-width: 12px 0;
   border-radius: 16px;
   background: var(--bg-elev);
   color: var(--fg);
@@ -308,7 +318,7 @@ button {
   text-align: center;
   /* Ein Dateiname ohne Leerzeichen bräche sonst nicht um. */
   overflow-wrap: anywhere;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 1px var(--surface-line), 0 8px 28px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
 

@@ -30,9 +30,11 @@ room.
 
 - *Fetching* counts from the moment the data channel is open. An offer alone
   may still come to nothing, and with several holders only one is chosen.
-- *Turning* counts only if it happens while this device is listening. The first
-  snapshot of a room is where it was left, perhaps weeks ago. Were it counted,
-  the panel of a book with an existing code would close just as it opens.
+- *Turning* counts only if the room's page changes while this device is
+  listening. Pointers and handshakes deliver the room anew without a turn, and
+  the first snapshot of a room is where it was left, perhaps weeks ago. Were it
+  counted, the panel of a book with an existing code would close just as it
+  opens.
 - The way out is the one the other three exits take, so the bar gives its
   receipt with the green „👥" and goes.
 
