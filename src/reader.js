@@ -1,7 +1,8 @@
 import { getBookFile, getMeta, getPhotoPage, getThumb, updateLastPage, markOpened, ensureContentHash, addCompletion, hashBook, uid } from './storage.js';
 import { loadPdf, closePdf, renderPageToCanvas } from './pdf.js';
 import { renderImageToCanvas } from './image.js';
-import { SyncSession, getSessionForBook, closeSyncForBook, lookupRoom } from './sync.js';
+import { SyncSession, getSessionForBook, closeSyncForBook, lookupRoom, formatRoomCode } from './sync.js';
+import { onBookFetched } from './transfer.js';
 import { applyCodeField, bindCodeSubmit } from './code-field.js';
 import { offerBook } from './offer.js';
 import { showAlert, showConfirm, makeModal } from './dialog.js';
@@ -220,6 +221,9 @@ export class ReaderView {
     // Hands the background back and detaches the panel's key handling; see
     // openSyncPanel. Non-null exactly while the panel is up.
     this.releaseSyncPanel = null;
+    // Stops listening for the partner fetching this book; as long-lived as the
+    // panel, whose code that fetch makes superfluous (ADR 42).
+    this.stopFetchWatch = null;
     // The "?" help overlay (see openHelp). Tracked so the chrome auto-hide can
     // pause while it is up and so any tap or key can dismiss it.
     this.helpOpen = false;
@@ -524,7 +528,7 @@ export class ReaderView {
     const existing = getSessionForBook(this.bookId);
     if (existing) {
       this.syncSession = existing;
-      existing.onRemotePageChange = (page) => this.onRemotePage(page);
+      existing.onRemotePageChange = (page, live) => this.onRemotePage(page, live);
       existing.onRoomDeleted = () => {
         this.syncStop();
         showAlert({ message: t('sync.ended') });
@@ -537,7 +541,7 @@ export class ReaderView {
       await this.syncJoinCode(this.joinCode);
     } else {
       const session = new SyncSession(this.bookId);
-      session.onRemotePageChange = (page) => this.onRemotePage(page);
+      session.onRemotePageChange = (page, live) => this.onRemotePage(page, live);
       session.onRoomDeleted = () => {
         this.syncStop();
         showAlert({ message: t('sync.ended') });
@@ -2783,11 +2787,17 @@ export class ReaderView {
       // asks makeModal not to either — see closeSyncPanel.
       restoreFocus: false,
     });
+    // Compared when it happens, not bound when the panel opens: the code may
+    // only be created in here, and other books on offer (ADR 33) can be fetched
+    // meanwhile without this panel's errand being done.
+    this.stopFetchWatch = onBookFetched((roomCode) => {
+      if (roomCode === this.syncSession?.roomCode) this.closeSyncPanel();
+    });
     this.showChrome();
   }
 
-  // One way out for all three of its exits (Abbrechen/Schliessen, a tap on the
-  // backdrop, Escape). The focus is deliberately not handed back to the „👥"
+  // One way out for all of its exits: Abbrechen/Schliessen, a tap on the
+  // backdrop, Escape, and the partner using the code (ADR 42). The focus is deliberately not handed back to the „👥"
   // button: sitting there it would hold the whole bar on screen for the rest of
   // the reading, exactly as the page indicator did in issue #179. It lands on
   // <body> instead, and the bar shows the button's new state for the short wait
@@ -2801,6 +2811,8 @@ export class ReaderView {
     panel.hidden = true;
     this.releaseSyncPanel?.();
     this.releaseSyncPanel = null;
+    this.stopFetchWatch?.();
+    this.stopFetchWatch = null;
     this.syncPanelOpen = false;
     this.showChrome(HIDE_CHROME_AFTER_ACTION_MS);
   }
@@ -2867,7 +2879,7 @@ export class ReaderView {
       this.syncStop();
       tornDown = true;
       const session = new SyncSession(this.bookId);
-      session.onRemotePageChange = (page) => this.onRemotePage(page);
+      session.onRemotePageChange = (page, live) => this.onRemotePage(page, live);
       session.onRoomDeleted = () => {
         this.syncStop();
         showAlert({ message: t('sync.ended') });
@@ -2992,7 +3004,7 @@ export class ReaderView {
 
       this.syncStop();
       const session = new SyncSession(this.bookId);
-      session.onRemotePageChange = (page) => this.onRemotePage(page);
+      session.onRemotePageChange = (page, live) => this.onRemotePage(page, live);
       session.onRoomDeleted = () => {
         this.syncStop();
         showAlert({ message: t('sync.ended') });
@@ -3035,7 +3047,7 @@ export class ReaderView {
 
   async syncJoinCode(code) {
     const session = new SyncSession(this.bookId);
-    session.onRemotePageChange = (page) => this.onRemotePage(page);
+    session.onRemotePageChange = (page, live) => this.onRemotePage(page, live);
     session.onRoomDeleted = () => {
       this.syncStop();
       showAlert({ message: t('sync.ended') });
@@ -3132,7 +3144,7 @@ export class ReaderView {
     reader.querySelector('.sync-panel-close').textContent = t('common.close');
     const active = reader.querySelector('.sync-active-section');
     active.hidden = false;
-    active.querySelector('.sync-code-display').textContent = code;
+    active.querySelector('.sync-code-display').textContent = formatRoomCode(code);
     this.root.querySelector('.reader-sync-btn').classList.add('sync-active');
     // The code is on screen, so the book is on offer (ADR 33) — including when
     // the panel itself is still folded away, which is how a reconnected book
@@ -3163,9 +3175,14 @@ export class ReaderView {
     active.querySelector('.sync-code-display').textContent = '';
   }
 
-  onRemotePage(page) {
+  // `live` is false for the page the room already stood on when this device
+  // began to listen, and true for one somebody turned to since.
+  onRemotePage(page, live) {
     if (page === this.currentPage) return;
     if (page < 1 || page > this.totalPages) return;
+    // Somebody is reading, so the code has arrived — and the panel would hide
+    // the very page they turned to (ADR 42).
+    if (live) this.closeSyncPanel();
     this.currentPage = page;
     this.renderCurrent();
   }

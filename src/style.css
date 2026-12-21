@@ -1534,14 +1534,19 @@ button {
 }
 
 .sync-code-display {
-  font-size: 2rem;
+  /* The code is the whole point of this screen and gets read out from an arm's
+     length away. Where the card is too narrow for it (a small phone, a large
+     system font) it breaks at its one space, into its two groups. */
+  font-size: 2.75rem;
+  line-height: 1.2;
   font-weight: 700;
   font-family: monospace;
-  /* em, nicht px: eine Sperrung ist an ihre Schrift bemessen. Bei 2rem sind das
-     dieselben 4px wie bisher, und sie wachsen mit dem Code mit. */
-  letter-spacing: 0.125em;
+  text-align: center;
+  /* em, nicht px: eine Sperrung ist an ihre Schrift bemessen und wächst mit dem
+     Code mit. */
+  letter-spacing: 0.06em;
   color: var(--success);
-  padding: 12px 20px;
+  padding: 12px 16px;
   background: color-mix(in srgb, var(--success) 12%, transparent);
   border-radius: 12px;
 }

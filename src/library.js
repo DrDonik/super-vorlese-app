@@ -10,7 +10,7 @@ import {
 } from './pdf.js';
 import { importBundle } from './bundle.js';
 import { attachDebugViewportTrigger } from './debug-viewport.js';
-import { closeSyncForBook, lookupRoom, getSavedRoomCode, isCompleteRoomCode } from './sync.js';
+import { closeSyncForBook, lookupRoom, getSavedRoomCode, formatRoomCode, isCompleteRoomCode } from './sync.js';
 import { offerBook } from './offer.js';
 import { applyCodeField } from './code-field.js';
 import { showAlert, showConfirm, openDialog } from './dialog.js';
@@ -522,7 +522,7 @@ function showBookEdit({ title, type, tags, allTags, syncCode, onTagsChange }) {
 
     const code = document.createElement('div');
     code.className = 'book-edit-sync-code';
-    code.textContent = syncCode;
+    code.textContent = formatRoomCode(syncCode);
     syncSection.appendChild(code);
 
     const stopRow = document.createElement('div');

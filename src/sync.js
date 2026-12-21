@@ -97,6 +97,13 @@ export function normalizeRoomCode(code) {
   return code.toUpperCase().replace(/\s+/g, '');
 }
 
+// The one way a Lese-Code is shown: in two groups of three, the way it gets read
+// out over the call („Y2Z", pause, „S79"). Only ever for the eye — what is typed
+// or pasted back with the space in it goes through normalizeRoomCode above.
+export function formatRoomCode(code) {
+  return `${code.slice(0, CODE_LENGTH / 2)} ${code.slice(CODE_LENGTH / 2)}`;
+}
+
 // Whether a typed code is whole and thus worth looking up — used to gray out
 // „Verbinden" until it is (rule 5: prevent errors).
 export function isCompleteRoomCode(code) {
@@ -307,8 +314,15 @@ export class SyncSession {
     }
     const r = this.fb.ref(this.fb.db, `rooms/${this.roomCode}`);
     let stoppedDuringInit = false;
+    // The first snapshot is where the room already stands, not something that
+    // just happened. It cannot be told apart by its sender: senderId is fresh
+    // per app run (ADR 26), so even this device's own last page turn of
+    // yesterday reads as somebody else's.
+    let first = true;
     const callback = (snapshot) => {
       const data = snapshot.val();
+      const live = !first;
+      first = false;
       if (!data) {
         if (this.onRoomDeleted) {
           stoppedDuringInit = true;
@@ -320,7 +334,7 @@ export class SyncSession {
       // current here rather than costing a read of its own when it is needed.
       if (typeof data.updatedAt === 'number') this.lastUpdatedAt = data.updatedAt;
       if (data.senderId !== this.senderId && this.onRemotePageChange) {
-        this.onRemotePageChange(data.page);
+        this.onRemotePageChange(data.page, live);
       }
     };
     const unsub = this.fb.onValue(r, callback, () => {

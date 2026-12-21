@@ -221,7 +221,11 @@ export function receiveBook(fb, roomCode, { onProgress } = {}) {
 // present, every holder answers every joiner; the joiner accepts whichever
 // answer arrives first, and the losing holder's connection simply never
 // completes and is cleaned up on stop().
-export function serveBook(fb, roomCode, getBundle) {
+//
+// onFetched() is called whenever a joiner starts pulling the book from here: on
+// the open channel rather than on the offer, so only for the holder whose answer
+// was taken and only once the connection really stands.
+export function serveBook(fb, roomCode, getBundle, onFetched) {
   const myId = `h${randomId()}`;
   const peers = new Map();
   const signalRef = (path) => fb.ref(fb.db, `rooms/${roomCode}/signal${path}`);
@@ -236,6 +240,7 @@ export function serveBook(fb, roomCode, getBundle) {
   }
 
   async function sendBundle(channel) {
+    onFetched?.();
     try {
       const { blob } = await getBundle();
       channel.send(JSON.stringify({ type: 'meta', size: blob.size }));
@@ -356,7 +361,20 @@ const serving = new Map();
 // already serving is simply the same offer, still standing.
 export function startServing(fb, roomCode, getBundle) {
   if (!roomCode || serving.has(roomCode)) return;
-  serving.set(roomCode, serveBook(fb, roomCode, getBundle));
+  serving.set(roomCode, serveBook(fb, roomCode, getBundle, () => {
+    for (const listener of [...fetchListeners]) listener(roomCode);
+  }));
+}
+
+// Tells a screen when one of the books on offer is being fetched, by room code.
+// Apart from startServing() because the offer outlives the screens: whichever
+// reader is open now is usually not the one that put the book on offer. Returns
+// the function that ends the listening.
+const fetchListeners = new Set();
+
+export function onBookFetched(listener) {
+  fetchListeners.add(listener);
+  return () => fetchListeners.delete(listener);
 }
 
 // The one way an offer is taken back before the app closes: „Synchronisation
