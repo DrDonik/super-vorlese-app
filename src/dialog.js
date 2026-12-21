@@ -304,7 +304,9 @@ export function openDialog({ title, message, input, content, buttons, dangerButt
     for (const btn of buttons) {
       const el = document.createElement('button');
       el.type = 'button';
-      el.className = btn.primary ? 'dialog-btn dialog-btn-primary' : 'dialog-btn';
+      el.className = 'dialog-btn';
+      if (btn.primary) el.classList.add('dialog-btn-primary');
+      if (btn.destructive) el.classList.add('dialog-btn-destructive');
       el.textContent = btn.label;
       el.addEventListener('click', () => {
         if (btn.getValue) cleanup(btn.getValue(inputEl?.value));
@@ -494,7 +496,7 @@ export function showConfirm({
     message,
     buttons: [
       { label: cancelLabel, value: false, defaultFocus: destructive },
-      { label: confirmLabel, value: true, primary: true },
+      { label: confirmLabel, value: true, primary: true, destructive },
     ],
     cancelValue: false,
   });

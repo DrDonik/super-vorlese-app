@@ -2088,6 +2088,10 @@ export class ReaderView {
       <div class="help-band help-band-next"></div>
     `;
     this.helpOverlay = overlay;
+    // The overlay carries the bar's shade while it is open (see .help-overlay),
+    // and the bar's height is not a constant: large type can wrap it.
+    const { offsetHeight } = reader.querySelector('.reader-chrome');
+    overlay.style.setProperty('--chrome-height', `${offsetHeight}px`);
     reader.appendChild(overlay);
 
     this.addHelpHint('help-hint-zone help-hint-zone-prev', t('help.prev'), { glyph: '◀' });

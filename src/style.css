@@ -694,6 +694,9 @@ button {
 /* ============ READER ============ */
 
 .reader {
+  /* The shade behind the chrome bar; see .reader-chrome. Named because the help
+     paints it too (see .help-overlay). */
+  --chrome-shade: linear-gradient(to bottom, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.72) 55%, transparent 100%);
   position: fixed;
   inset: 0;
   background: #000;
@@ -728,7 +731,7 @@ button {
      around 8:1 this way; with a plain 0.7-to-transparent ramp it sat near the
      midpoint of the fade at about 2.2:1. The padding costs nothing: the bar is
      pointer-events: none and only its children take input. */
-  background: linear-gradient(to bottom, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.72) 55%, transparent 100%);
+  background: var(--chrome-shade);
   /* Slide rather than fade: animating opacity isolates the bar into its own
      group, which disables the children's backdrop-filter until opacity hits 1
      and makes the blur pop in abruptly (a visible flicker). A transform keeps
@@ -1757,6 +1760,21 @@ button {
   z-index: 19;
 }
 
+/* The bar's shade reaches well below its row, right where the first tier of
+   callouts hangs. Lifted above the scrim together with the bar, it lay over
+   those bubbles and greyed them out as if they were disabled. So the bar hands
+   its shade to the overlay, where the bubbles paint on top of it. The height is
+   the bar's own, measured in openHelp. */
+.reader.help-open:not(:has(.help-list)) .reader-chrome {
+  background: none;
+}
+
+.help-overlay:not(.help-list) {
+  background:
+    var(--chrome-shade) top / 100% var(--chrome-height) no-repeat,
+    rgba(0, 0, 0, 0.5);
+}
+
 /* The page-turn zones made visible: two bands mirroring the .reader-zone
    geometry, a dashed inner edge marking where each zone ends. */
 .help-band {
@@ -2084,7 +2102,11 @@ button {
   display: none;
 }
 
+/* The columns are named, not left to the order in the DOM: the gallery button is
+   normally hidden, and a hidden item leaves no gap — the shutter would move up
+   into its column and sit on the left instead of in the middle. */
 .camera-shutter {
+  grid-column: 2;
   justify-self: center;
   width: 72px;
   height: 72px;
@@ -2125,6 +2147,7 @@ button {
 }
 
 .camera-done {
+  grid-column: 3;
   justify-self: end;
   background: var(--accent);
   color: #111;
@@ -2285,6 +2308,14 @@ button {
    otherwise win on specificity and wash it out to light-on-yellow. */
 .dialog-btn-primary:not(:disabled):hover {
   color: #111;
+}
+
+/* The confirming button when what it confirms destroys something („Löschen",
+   „Verwerfen"): red instead of yellow, because each colour has one job
+   (ADR 4). Dark text like on the accent — white on this red reaches only
+   3.4:1, #111 5.5:1. */
+.dialog-btn-destructive {
+  background: var(--danger);
 }
 
 .dialog-btn-primary:disabled {
@@ -2588,10 +2619,14 @@ button {
   align-items: center;
   gap: 8px;
   padding: 0 56px; /* clear the cancel button (12px inset + its 44px) on both sides */
+  /* How tall the cover stands while it is held. Bounded by both axes, so it
+     fills an iPad either way up and still fits a phone beside its margins. */
+  --mood-cover-held: min(36vh, 60vw);
   animation: mood-cover-settle 1.4s ease both;
 }
 
 .mood-cover {
+  animation: mood-cover-shrink 1.4s ease both;
   width: 64px;
   height: 84px;
   border-radius: 8px;
@@ -2612,6 +2647,7 @@ button {
 }
 
 .mood-cover-title {
+  animation: mood-cover-title-shrink 1.4s ease both;
   font-size: 0.875rem;
   font-weight: 500;
   color: var(--fg-dim);
@@ -2626,11 +2662,24 @@ button {
   font-weight: 600;
 }
 
-/* Holds the cover big and low — centred over the board area — for the first half,
-   then lets it shrink up into the header. */
+/* Holds the cover big and in the middle of the screen for the first half, then
+   lets it shrink up into the header. The offset is half the screen minus half
+   the held cover, less the card's inset and half the title line. The cover
+   changes its real size instead of being scaled: a scaled 64px tile may be
+   drawn small and then stretched, and this is the one moment it is looked at. */
 @keyframes mood-cover-settle {
-  0%, 50% { transform: scale(1.5) translateY(26vh); }
+  0%, 50% { transform: translateY(calc(50vh - 54px - var(--mood-cover-held) / 2)); }
   100%    { transform: none; }
+}
+
+@keyframes mood-cover-shrink {
+  0%, 50% { width: calc(var(--mood-cover-held) * 64 / 84); height: var(--mood-cover-held); }
+  100%    { width: 64px; height: 84px; }
+}
+
+@keyframes mood-cover-title-shrink {
+  0%, 50% { font-size: 1.25rem; }
+  100%    { font-size: 0.875rem; }
 }
 
 .mood-instructions {
@@ -2981,6 +3030,8 @@ button {
   /* Drop the closing choreography to a plain crossfade: the cover and board
      appear in place, carried only by the overlay fade. */
   .mood-cover-header,
+  .mood-cover,
+  .mood-cover-title,
   .mood-board-title,
   .mood-grid,
   .mood-instructions { animation: none; }
