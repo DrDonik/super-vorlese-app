@@ -302,16 +302,19 @@ function importSummary({ files, unchanged, updated, added, replacedTitle, unread
     parts.push(t('library.import.replaced', { title: replacedTitle }));
   } else if (files > 1) {
     parts.push(t('library.import.summary', { updated, added: added.length, unchanged }));
-    // Named, not just counted: on a shelf of corrected books a title that comes
-    // in as new is the one thing worth looking at, and the count alone would
-    // leave the reader hunting for which it was.
-    if (added.length > 0) parts.push(t('library.import.summaryNew', { titles: added.join(', ') }));
   }
   // A book on the shelf whose own file could not be read has no work title, so
   // nothing can be recognised as its newer edition and it quietly collects a
   // duplicate. That is said out loud, even when there would otherwise be
   // nothing to say: it is the one thing here that cannot be seen on the shelf.
   if (unreadable > 0) parts.push(t('library.import.unreadableShelf', { n: unreadable }));
+  // Named, not just counted: on a shelf of corrected books a title that comes
+  // in as new is the one thing worth looking at, and the count alone would
+  // leave the reader hunting for which it was. Last, because .library-status
+  // cuts a long message off at its end, and the titles are on the shelf anyway.
+  if (files > 1 && added.length > 0) {
+    parts.push(t('library.import.summaryNew', { titles: added.join(', ') }));
+  }
   return parts.join(' ');
 }
 

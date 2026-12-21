@@ -322,6 +322,14 @@ button {
   pointer-events: none;
 }
 
+/* Ein Telefon im Querformat: Acht Zeilen in grosser Schrift wären höher als der
+   ganze Bildschirm. */
+@media (max-height: 500px) {
+  .library-status {
+    -webkit-line-clamp: 4;
+  }
+}
+
 /* Sits directly above the grid it orders and stays put whatever the shelf holds
    (it only goes away with an empty library). Deliberately quiet: this labels how
    the books are arranged, it is not a third action next to the two add buttons. */
