@@ -4,7 +4,7 @@ Date: 2026-06-01
 
 ## Status
 
-Accepted
+Accepted. Amended 2026-12-22: only one holder answers a joiner, see the end.
 
 ## Context
 
@@ -39,7 +39,8 @@ and letting joiners download it. Tracked separately.)
 
 Note that the "two holders both answer one joiner" case was **already safe**: it
 is a harmless race where the joiner accepts whichever answer arrives first
-(guarded by `remoteSet`) and ignores the rest. The genuine corruption is between
+(guarded by `remoteSet`) and ignores the rest. *(Wrong, see the amendment of
+2026-12-22.)* The genuine corruption is between
 two **joiners**, which is what this ADR addresses.
 
 ## Decision
@@ -57,7 +58,8 @@ Make the handshake **per joiner** instead of per room. Each joiner owns a subtre
   parallel. Each peer is closed (and its ICE listener dropped) when its connection
   reaches a terminal `failed`/`closed` state, so the Map doesn't grow over a
   session; `stop()` tears down whatever remains.
-- **Multiple holders still race, harmlessly.** When A and B both hold the book and
+- **Multiple holders still race, harmlessly.** *(Superseded by the amendment of
+  2026-12-22.)* When A and B both hold the book and
   C joins, both answer under `signal/<C>` (last write wins on the answer node) and
   both push ICE. C accepts the first answer and ignores the rest; the losing
   holder's connection never completes and is reaped when it reaches `failed`. A and
@@ -91,3 +93,28 @@ The public API of `receiveBook` / `serveBook` is unchanged, so the callers in
 - Page-turn control is unchanged: anyone in the room can still turn the page. Fine
   for a small reading circle; a "who's driving" notion is left for if and when
   larger groups are tackled.
+
+## Amendment, 2026-12-22: one holder per joiner
+
+The race between two holders is not harmless. The joiner does accept only the
+first answer, but the holder it ignored does not know that. It holds the
+joiner's offer, and with it valid ICE credentials, so its connectivity checks are
+answered and it comes to believe it is connected. It then starts a DTLS handshake
+on the joiner's one transport, while the accepted holder is doing the same. The
+two handshakes get in each other's way, and the transfer hangs until its idle
+timeout. With two or three holders, 12 of 35 measured transfers ended like that.
+The situation is not exotic: whoever fetched a book puts it on offer themselves
+as soon as they read in it ([ADR 33](0033-showing-a-code-puts-the-book-on-offer.md)).
+
+**The first holder to answer serves the joiner, and the others never open a
+connection.** The answer node is written with a transaction that lets in exactly
+one answer. A holder calls `setLocalDescription()`, which starts its candidates
+and its connecting, only after its answer went in; otherwise it closes the peer.
+Closing the losing connection later would not do, because the collision happens
+within milliseconds.
+
+- The database rules are unchanged, and so is what stands in a room, except that
+  the losing holder's address no longer appears there at all.
+- If the holder that came first cannot reach the joiner, no other steps in, and
+  the transfer fails with the usual message. That was already so: the joiner
+  never looked at a second answer.
