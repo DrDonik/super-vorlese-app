@@ -218,9 +218,8 @@ export function receiveBook(fb, roomCode, { onProgress } = {}) {
 // Each joiner gets its own `signal/<peerId>` subtree and its own
 // RTCPeerConnection, so the holder can serve several joiners at once without
 // their handshakes interfering (see ADR 0009). If more than one holder is
-// present, every holder answers every joiner; the joiner accepts whichever
-// answer arrives first, and the losing holder's connection simply never
-// completes and is cleaned up on stop().
+// present, the first one to answer a joiner serves it and the others stand
+// back; see the claim in handleOffer().
 //
 // onFetched() is called whenever a joiner starts pulling the book from here: on
 // the open channel rather than on the offer, so only for the holder whose answer
@@ -279,10 +278,9 @@ export function serveBook(fb, roomCode, getBundle, onFetched) {
 
     // Reap each peer once its connection reaches a terminal state, so nothing
     // accumulates in the `peers` Map over a session: a finished transfer (the
-    // receiver closes and we go to 'failed'), a losing race when several holders
-    // answered the same joiner, or a joiner that gave up and retried under a new
-    // id. Without this, dead connections and their ICE listeners pile up until
-    // stop().
+    // receiver closes and we go to 'failed') or a joiner that gave up and
+    // retried under a new id. Without this, dead connections and their ICE
+    // listeners pile up until stop().
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
         closePeer(peerId);
@@ -311,8 +309,21 @@ export function serveBook(fb, roomCode, getBundle, onFetched) {
       for (const c of pendingIce) await pc.addIceCandidate(c).catch(() => {});
       pendingIce.length = 0;
       const answer = await pc.createAnswer();
+      // One holder per joiner, settled before this side opens anything. With two
+      // holders connecting, both reach the joiner's one ICE transport and both
+      // start a DTLS handshake on it, and the transfer hangs until it times out.
+      // The transaction lets exactly one answer in; whoever comes second leaves.
+      const claim = await fb.runTransaction(
+        signalRef(`/${peerId}/answer`),
+        (taken) => (taken === null ? { from: myId, sdp: answer.sdp } : undefined),
+        { applyLocally: false },
+      );
+      if (!claim.committed) {
+        closePeer(peerId);
+        return;
+      }
+      // Only now: this is what starts the candidates and the connecting.
       await pc.setLocalDescription(answer);
-      await fb.set(signalRef(`/${peerId}/answer`), { from: myId, sdp: answer.sdp });
     } catch {
       // Negotiation failed: drop this joiner's half-built connection and its
       // ICE listener instead of leaving them dangling.
