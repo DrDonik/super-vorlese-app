@@ -30,8 +30,8 @@ for reasons of their own, so nothing new is written to the room.
 - *Fetching* counts from the moment the data channel is open. An offer alone
   may still come to nothing, and with several holders only one is chosen.
   *(Amended 2026-12-30: that is what the serving holder goes by. The others close
-  their panel as they lose the claim of
-  [ADR 9](0009-per-peer-book-transfer.md), since the code was used just the same.
+  their panel as soon as another holder's answer stands (see the claim in
+  [ADR 9](0009-per-peer-book-transfer.md)), since the code was used just the same.
   A joiner who was already being served when this device put the book on offer
   does not count.)*
 - *Turning* counts only if the room's page changes while this device is
@@ -44,8 +44,8 @@ for reasons of their own, so nothing new is written to the room.
 
 ## Consequences
 
-- *(Added 2026-12-30.)* A holder that lost the claim does not learn whether the
-  transfer succeeds. If it fails, the panel is closed on every device, the joiner
+- *(Added 2026-12-30.)* A holder that stood back does not learn whether the
+  transfer succeeds. If it fails, its panel is closed all the same, the joiner
   sees the error, and „👥" brings the code back. Waiting for the end instead would
   take a success note in the room and a new database rule, and the serving holder
   does not wait for it either.

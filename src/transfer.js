@@ -235,6 +235,7 @@ export function serveBook(fb, roomCode, getBundle, onFetched) {
     const ctx = peers.get(peerId);
     if (!ctx) return;
     try { ctx.offOffer?.(); } catch {}
+    try { ctx.offAnswer?.(); } catch {}
     try { ctx.offIce?.(); } catch {}
     try { ctx.pc?.close(); } catch {}
     peers.delete(peerId);
@@ -244,6 +245,14 @@ export function serveBook(fb, roomCode, getBundle, onFetched) {
   // the transfer it is only being told about.
   function announceFetch() {
     if (onFetched) queueMicrotask(onFetched);
+  }
+
+  // Another holder has this joiner. Reached from the answer landing in the room
+  // and from losing the claim, whichever comes first; the second finds it done.
+  function standBack(peerId, ctx) {
+    if (peers.get(peerId) !== ctx) return;
+    closePeer(peerId);
+    announceFetch();
   }
 
   async function sendBundle(channel) {
@@ -315,6 +324,7 @@ export function serveBook(fb, roomCode, getBundle, onFetched) {
       for (const c of pendingIce) await pc.addIceCandidate(c).catch(() => {});
       pendingIce.length = 0;
       const answer = await pc.createAnswer();
+      if (peers.get(peerId) !== ctx) return;
       // One holder per joiner, settled before this side opens anything. With two
       // holders connecting, both reach the joiner's one ICE transport and both
       // start a DTLS handshake on it, and the transfer hangs until it times out.
@@ -325,8 +335,7 @@ export function serveBook(fb, roomCode, getBundle, onFetched) {
         { applyLocally: false },
       );
       if (!claim.committed) {
-        closePeer(peerId);
-        announceFetch();
+        standBack(peerId, ctx);
         return;
       }
       // Only now: this is what starts the candidates and the connecting.
@@ -338,17 +347,31 @@ export function serveBook(fb, roomCode, getBundle, onFetched) {
     }
   }
 
+  // Whether the joiners already in the room on arrival have been delivered: the
+  // value event of a location always comes after its child events.
+  let caughtUp = false;
+
   // A new child under `signal/` is a new joiner. Watch its subtree for the
   // offer (ICE may land first, so we can't assume the child already has it).
   const offNew = fb.onChildAdded(signalRef(''), (snap) => {
     const peerId = snap.key;
     if (peers.has(peerId)) return;
-    // Already being served when this device came along. There is nothing left to
-    // claim, and announcing it would close a code panel that has only just been
-    // opened, for somebody else.
-    if (snap.val()?.answer) return;
-    const ctx = { pc: null, offOffer: null, offIce: null };
+    // Answered before this device got to see it, so there is nothing left to
+    // claim. It is news only after a dropped connection; among the joiners found
+    // on arrival it is a transfer that was running already, and announcing that
+    // would close a code panel that has only just been opened.
+    if (snap.val()?.answer) {
+      if (caughtUp) announceFetch();
+      return;
+    }
+    const ctx = { pc: null, offOffer: null, offAnswer: null, offIce: null };
     peers.set(peerId, ctx);
+    // Not left to the claim alone: a small book can be through, and its
+    // handshake gone from the room, before a slow holder gets that far.
+    ctx.offAnswer = fb.onValue(signalRef(`/${peerId}/answer`), (s) => {
+      const answer = s.val();
+      if (answer && answer.from !== myId) standBack(peerId, ctx);
+    });
     // One answer per joiner: stop listening once we've taken the offer. A flag
     // rather than the unsubscribe handle, because if onValue ever delivers the
     // first value synchronously the handle isn't assigned yet inside the
@@ -364,8 +387,11 @@ export function serveBook(fb, roomCode, getBundle, onFetched) {
     if (taken && ctx.offOffer) { try { ctx.offOffer(); } catch {} ctx.offOffer = null; }
   });
 
+  const offCaughtUp = fb.onValue(signalRef(''), () => { caughtUp = true; }, { onlyOnce: true });
+
   return function stop() {
     try { offNew(); } catch {}
+    try { offCaughtUp(); } catch {}
     for (const peerId of [...peers.keys()]) closePeer(peerId);
   };
 }
