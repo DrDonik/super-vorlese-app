@@ -221,9 +221,11 @@ export function receiveBook(fb, roomCode, { onProgress } = {}) {
 // present, the first one to answer a joiner serves it and the others stand
 // back; see the claim in handleOffer().
 //
-// onFetched() is called whenever a joiner starts pulling the book from here: on
-// the open channel rather than on the offer, so only for the holder whose answer
-// was taken and only once the connection really stands.
+// onFetched() is called whenever a joiner fetches the book, on every holder: on
+// the one that serves it once the channel is open, so when the connection really
+// stands, and on the others as they stand back. Those learn only that the code
+// was used, not whether the book arrives, and that is all the listener needs
+// (ADR 42).
 export function serveBook(fb, roomCode, getBundle, onFetched) {
   const myId = `h${randomId()}`;
   const peers = new Map();
@@ -238,10 +240,14 @@ export function serveBook(fb, roomCode, getBundle, onFetched) {
     peers.delete(peerId);
   }
 
-  async function sendBundle(channel) {
-    // In a task of its own, so that nothing a listener does can hold up or break
-    // the transfer it is only being told about.
+  // In a task of its own, so that nothing a listener does can hold up or break
+  // the transfer it is only being told about.
+  function announceFetch() {
     if (onFetched) queueMicrotask(onFetched);
+  }
+
+  async function sendBundle(channel) {
+    announceFetch();
     try {
       const { blob } = await getBundle();
       channel.send(JSON.stringify({ type: 'meta', size: blob.size }));
@@ -320,6 +326,7 @@ export function serveBook(fb, roomCode, getBundle, onFetched) {
       );
       if (!claim.committed) {
         closePeer(peerId);
+        announceFetch();
         return;
       }
       // Only now: this is what starts the candidates and the connecting.
@@ -336,6 +343,10 @@ export function serveBook(fb, roomCode, getBundle, onFetched) {
   const offNew = fb.onChildAdded(signalRef(''), (snap) => {
     const peerId = snap.key;
     if (peers.has(peerId)) return;
+    // Already being served when this device came along. There is nothing left to
+    // claim, and announcing it would close a code panel that has only just been
+    // opened, for somebody else.
+    if (snap.val()?.answer) return;
     const ctx = { pc: null, offOffer: null, offIce: null };
     peers.set(peerId, ctx);
     // One answer per joiner: stop listening once we've taken the offer. A flag
@@ -379,7 +390,8 @@ export function startServing(fb, roomCode, getBundle) {
   }));
 }
 
-// Tells a screen when one of the books on offer is being fetched, by room code.
+// Tells a screen when one of the books on offer is being fetched, from here or
+// from another device that offers it too, by room code.
 // Apart from startServing() because the offer outlives the screens: whichever
 // reader is open now is usually not the one that put the book on offer. Returns
 // the function that ends the listening.

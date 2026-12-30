@@ -24,12 +24,16 @@ presence marker that ADR rejects.
 ## Decision
 
 **The panel closes by itself as soon as the partner does something that takes
-the code: fetching the book from this device, or turning a page.** Both already
-reach this device for reasons of their own, so nothing new is written to the
-room.
+the code: fetching the book, or turning a page.** Both already reach this device
+for reasons of their own, so nothing new is written to the room.
 
 - *Fetching* counts from the moment the data channel is open. An offer alone
   may still come to nothing, and with several holders only one is chosen.
+  *(Amended 2026-12-30: that is what the serving holder goes by. The others close
+  their panel as they lose the claim of
+  [ADR 9](0009-per-peer-book-transfer.md), since the code was used just the same.
+  A joiner who was already being served when this device put the book on offer
+  does not count.)*
 - *Turning* counts only if the room's page changes while this device is
   listening. Pointers and handshakes deliver the room anew without a turn, and
   the first snapshot of a room is where it was left, perhaps weeks ago. Were it
@@ -40,6 +44,11 @@ room.
 
 ## Consequences
 
+- *(Added 2026-12-30.)* A holder that lost the claim does not learn whether the
+  transfer succeeds. If it fails, the panel is closed on every device, the joiner
+  sees the error, and „👥" brings the code back. Waiting for the end instead would
+  take a success note in the room and a new database rule, and the serving holder
+  does not wait for it either.
 - A partner who already has the book is noticed only at their first page turn.
   Until then the panel stays, and „Schliessen" is still there. That gap is the
   price of ADR 26 and accepted.
